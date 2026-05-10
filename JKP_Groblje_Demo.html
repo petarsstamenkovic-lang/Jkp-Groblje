@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#7a3225">
+<title>JKP Groblje — Pretraga grobnih mesta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --red-darkest: #7a3225;
+  --red-dark: #9a4334;
+  --red-mid: #b85544;
+  --red-bright: #c0392b;
+  --red-light: #d8836f;
+  --red-tint: #fdf3f0;
+  --red-tint-mid: #fae3dd;
+  --map-bg: #e8dec6;
+  --map-plot: #ffffff;
+  --map-plot-border: #c2b496;
+  --map-path: #f7f0dd;
+  --map-path-border: #d8cbab;
+  --map-label: #8b7c5e;
+  --bg: #f5f1ec;
+  --surface: #ffffff;
+  --text: #2a1f1c;
+  --text-muted: #7a6b66;
+  --text-dim: #aaa098;
+  --border: rgba(60,40,30,0.08);
+  --shadow-sm: 0 1px 3px rgba(60,30,20,0.08);
+  --shadow-md: 0 4px 16px rgba(60,30,20,0.12);
+  --shadow-lg: 0 12px 32px rgba(60,30,20,0.18);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: linear-gradient(135deg, #3a2620 0%, #1f1410 100%);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 25% 20%, rgba(184, 85, 68, 0.12) 0%, transparent 50%),
+    radial-gradient(circle at 75% 80%, rgba(154, 67, 52, 0.1) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+.demo-label {
+  position: fixed;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255,255,255,0.6);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 500;
+  z-index: 100;
+  text-align: center;
+}
+.demo-label span {
+  display: block;
+  color: rgba(255,255,255,0.35);
+  font-size: 9px;
+  margin-top: 4px;
+  letter-spacing: 0.1em;
+}
+.phone-frame {
+  width: 380px;
+  background: #0a0a0a;
+  border-radius: 52px;
+  padding: 14px;
+  box-shadow:
+    0 30px 80px rgba(0,0,0,0.5),
+    0 10px 30px rgba(0,0,0,0.3),
+    inset 0 0 0 1px rgba(255,255,255,0.06),
+    inset 0 0 0 2px rgba(0,0,0,0.5);
+  position: relative;
+  z-index: 1;
+}
+.phone-screen {
+  background: var(--map-bg);
+  border-radius: 40px;
+  overflow: hidden;
+  height: 760px;
+  position: relative;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+}
+.status-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px 0;
+  z-index: 100;
+  pointer-events: none;
+}
+.status-time { font-size: 14px; font-weight: 600; color: #111; }
+.status-icons { display: flex; gap: 6px; align-items: center; }
+.status-icons svg { width: 16px; height: 16px; fill: #111; }
+.notch {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 110px;
+  height: 28px;
+  background: #0a0a0a;
+  border-radius: 18px;
+  z-index: 99;
+}
+.header {
+  background: var(--red-darkest);
+  padding: 48px 17px 17px;
+  position: relative;
+  z-index: 50;
+}
+.header-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.header-logo {
+  width: 32px; height: 32px;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,0.9);
+}
+.header-logo svg { width: 20px; height: 15px; }
+.header-text { flex: 1; }
+.header-title { color: white; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+.header-sub { color: rgba(255,255,255,0.6); font-size: 10px; margin-top: 2px; }
+.header-menu {
+  width: 30px; height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,0.75);
+  cursor: pointer;
+}
+.search-wrap {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.2s;
+}
+.search-wrap:focus-within {
+  background: rgba(255,255,255,0.2);
+  border-color: rgba(255,255,255,0.35);
+}
+.search-wrap svg { width: 18px; height: 18px; fill: rgba(255,255,255,0.7); flex-shrink: 0; }
+.search-wrap input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: white;
+  font-size: 15px;
+  font-family: inherit;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.search-wrap input::placeholder { color: rgba(255,255,255,0.45); font-weight: 400; }
+.search-clear {
+  width: 22px; height: 22px;
+  background: rgba(255,255,255,0.18);
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  border: none;
+}
+.search-clear.visible { display: flex; }
+.search-clear svg { width: 10px; height: 10px; fill: white; }
+.results-chip {
+  position: absolute;
+  top: 145px;
+  left: 16px;
+  background: white;
+  border-radius: 24px;
+  padding: 8px 14px 8px 10px;
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: var(--shadow-md);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  animation: chipIn 0.4s 0.2s both;
+}
+@keyframes chipIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.chip-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--red-bright);
+  box-shadow: 0 0 0 3px rgba(192,57,43,0.18);
+}
+.chip-count {
+  font-weight: 600;
+  color: var(--red-dark);
+}
+.map-viewport {
+  position: absolute;
+  top: 130px;
+  left: 0; right: 0; bottom: 143px;
+  overflow: hidden;
+  background: var(--map-bg);
+  cursor: grab;
+  touch-action: none;
+}
+.map-viewport.dragging { cursor: grabbing; }
+.map {
+  position: absolute;
+  width: 1416px;
+  height: 1670px;
+  top: 0; left: 0;
+  transform-origin: 0 0;
+  transform: translate3d(-375px, -304px, 0);
+  will-change: transform;
+}
+.map.animating {
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.map-bg-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--map-bg);
+}
+.path {
+  position: absolute;
+  background: var(--map-path);
+  border: 1px solid var(--map-path-border);
+}
+.path.major { border-color: #e2d8c0; }
+.plot {
+  position: absolute;
+  background: var(--map-plot);
+  border: 1.5px solid var(--map-plot-border);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--map-label);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.plot.special {
+  background: #ede4cd;
+  border-color: #d4c8a8;
+}
+.path-label {
+  position: absolute;
+  font-size: 9px;
+  color: #b5a384;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.path-label.vertical {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.landmark {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 5;
+}
+.landmark-icon {
+  width: 26px; height: 26px;
+  background: white;
+  border: 1.5px solid #d4c8a8;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+.landmark-icon svg { width: 14px; height: 14px; fill: var(--red-dark); }
+.landmark-label {
+  font-size: 9px;
+  color: #6b5b46;
+  font-weight: 600;
+  background: rgba(247, 241, 222, 0.9);
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.map-controls {
+  position: absolute;
+  right: 14px;
+  top: 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 30;
+}
+.map-btn {
+  width: 40px; height: 40px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.map-btn:active { transform: scale(0.94); }
+.map-btn svg { width: 18px; height: 18px; fill: #444; }
+.map-btn.locate {
+  margin-top: 6px;
+  background: var(--red-mid);
+  border-color: var(--red-mid);
+}
+.map-btn.locate svg { fill: white; }
+.pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+  z-index: 20;
+  animation: pinDrop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.pin:nth-of-type(1) { animation-delay: 0.2s; }
+.pin:nth-of-type(2) { animation-delay: 0.3s; }
+.pin:nth-of-type(3) { animation-delay: 0.4s; }
+@keyframes pinDrop {
+  0% { transform: translate(-50%, -200%) scale(0.3); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+}
+.pin-marker {
+  width: 32px; height: 32px;
+  background: var(--red-bright);
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 3px solid white;
+  box-shadow: 0 4px 12px rgba(192,57,43,0.4), 0 2px 4px rgba(0,0,0,0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: all 0.2s;
+}
+.pin-marker svg {
+  transform: rotate(45deg);
+  width: 14px; height: 14px;
+  fill: white;
+}
+.pin.active .pin-marker {
+  background: var(--red-dark);
+  transform: rotate(-45deg) scale(1.18);
+  box-shadow: 0 6px 16px rgba(122,50,37,0.5), 0 0 0 4px rgba(184,85,68,0.2);
+}
+.pin-shadow {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px; height: 5px;
+  background: rgba(0,0,0,0.25);
+  border-radius: 50%;
+  filter: blur(2px);
+}
+.popup {
+  position: absolute;
+  background: white;
+  border-radius: 14px;
+  padding: 14px 16px;
+  min-width: 215px;
+  box-shadow: var(--shadow-lg);
+  z-index: 35;
+  transform: translate(-50%, calc(-100% - 16px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  border: 1px solid var(--border);
+}
+.popup.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, calc(-100% - 26px));
+}
+.popup::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 12px; height: 12px;
+  background: white;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.popup-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+  letter-spacing: -0.01em;
+}
+.popup-dates {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+.popup-date-block { flex: 1; }
+.popup-label {
+  font-size: 9px;
+  color: var(--text-dim);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.popup-value {
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.popup-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 0;
+}
+.popup-loc {
+  font-size: 12px;
+  color: var(--red-dark);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.popup-loc svg { width: 12px; height: 12px; fill: var(--red-dark); }
+.sheet {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: white;
+  border-radius: 24px 24px 0 0;
+  padding: 6px 0 22px;
+  z-index: 50;
+  box-shadow: 0 -8px 24px rgba(60,30,20,0.08);
+  border-top: 1px solid var(--border);
+}
+.sheet-handle {
+  width: 38px; height: 4px;
+  background: #e0d4cc;
+  border-radius: 2px;
+  margin: 0 auto 8px;
+}
+.sheet-header {
+  padding: 0 18px 6px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sheet-title {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.sheet-count {
+  font-size: 11px;
+  color: var(--red-dark);
+  font-weight: 600;
+}
+.sheet-cards {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 18px 4px;
+  scroll-snap-type: x mandatory;
+}
+.sheet-cards::-webkit-scrollbar { display: none; }
+.sheet-card {
+  flex-shrink: 0;
+  width: 168px;
+  background: #faf6f3;
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 1.5px solid #ede4dd;
+  cursor: pointer;
+  transition: all 0.18s;
+  scroll-snap-align: start;
+}
+.sheet-card:active { transform: scale(0.97); }
+.sheet-card.active {
+  border-color: var(--red-mid);
+  background: var(--red-tint);
+  box-shadow: 0 0 0 3px rgba(184,85,68,0.1);
+}
+.card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 3px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.card-dates {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.card-loc {
+  font-size: 11px;
+  color: var(--red-dark);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.card-loc svg { width: 10px; height: 10px; fill: var(--red-dark); }
+.card-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  background: var(--red-mid);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  letter-spacing: -0.01em;
+  transition: all 0.15s;
+  box-shadow: 0 1px 2px rgba(184, 85, 68, 0.25);
+}
+.card-action:hover { background: var(--red-dark); }
+.card-action:active { transform: scale(0.96); }
+.card-action svg { width: 12px; height: 12px; fill: white; }
+.no-results {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(240,234,217,0.95);
+  backdrop-filter: blur(4px);
+  z-index: 60;
+  padding: 40px;
+  text-align: center;
+}
+.no-results.visible { display: flex; }
+.no-results svg { width: 48px; height: 48px; fill: var(--text-dim); margin-bottom: 16px; }
+.no-results h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.no-results p { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+@media (max-width: 480px) {
+  body { padding: 0; align-items: stretch; }
+  body::before { display: none; }
+  .demo-label { display: none; }
+  .phone-frame {
+    width: 100%;
+    height: 100vh;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .phone-screen {
+    height: 100vh;
+    border-radius: 0;
+  }
+  .notch { display: none; }
+  .brand-footer { display: none; }
+}
+.brand-footer {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255,255,255,0.3);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  z-index: 100;
+}
+
+/* User "you are here" marker */
+.user-location {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 18;
+  pointer-events: none;
+}
+.user-pulse {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 20px; height: 20px;
+  background: rgba(59, 130, 246, 0.35);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: userPulse 2s ease-out infinite;
+}
+@keyframes userPulse {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 0.7; }
+  100% { transform: translate(-50%, -50%) scale(3); opacity: 0; }
+}
+.user-dot {
+  position: relative;
+  width: 18px; height: 18px;
+  background: #2b7fff;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(43, 127, 255, 0.5);
+}
+
+/* Route line SVG */
+.route-svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 1416px;
+  height: 1670px;
+  pointer-events: none;
+  z-index: 12;
+}
+.route-line {
+  stroke: #2b7fff;
+  stroke-width: 5;
+  stroke-dasharray: 2 12;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0;
+  filter: drop-shadow(0 1px 2px rgba(43, 127, 255, 0.4));
+  transition: opacity 0.3s;
+}
+.route-line.visible {
+  opacity: 1;
+  animation: routeMove 0.8s linear infinite;
+}
+@keyframes routeMove {
+  to { stroke-dashoffset: -14; }
+}
+
+/* "Vodi me do groba" button */
+.popup-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 12px;
+  background: var(--red-mid);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  letter-spacing: -0.01em;
+  transition: all 0.15s;
+  box-shadow: 0 1px 3px rgba(184, 85, 68, 0.3);
+}
+.popup-action:hover { background: var(--red-dark); }
+.popup-action:active { transform: scale(0.97); }
+.popup-action svg { width: 13px; height: 13px; fill: white; }
+</style>
+</head>
+<body>
+<div class="demo-label">
+  Prototip · JKP Pogrebne usluge Beograd
+  <span>Aplikacija za pretragu grobnih mesta</span>
+</div>
+<div class="phone-frame">
+  <div class="phone-screen">
+    <div class="notch"></div>
+    <div class="status-bar">
+      <span class="status-time" id="time">10:34</span>
+      <div class="status-icons">
+        <svg viewBox="0 0 16 16"><path d="M8 12.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4 9.5l1.4 1.4a3.6 3.6 0 015.2 0L12 9.5a5.6 5.6 0 00-8 0zM1 6.5l1.4 1.4a7.6 7.6 0 0111.2 0L15 6.5a9.6 9.6 0 00-14 0z"/></svg>
+        <svg viewBox="0 0 24 16"><rect x="1" y="3" width="20" height="10" rx="2" stroke="#111" stroke-width="1.2" fill="none"/><rect x="3" y="5" width="14" height="6" rx="1" fill="#111"/><rect x="22" y="6" width="1.5" height="4" fill="#111"/></svg>
+      </div>
+    </div>
+    <div class="header">
+      <div class="header-top">
+        <div class="header-logo">
+          <svg viewBox="0 0 32 24" fill="#ffffff" fill-rule="evenodd">
+            <path d="M15 0 h2 v3 h3 v2 h-3 v3 h-2 v-3 h-3 v-2 h3 z"/>
+            <path d="M0 23 v-13 h32 v13 z M3 23 v-7 a3 3 0 0 1 6 0 v7 z M13 23 v-8.5 a3 3 0 0 1 6 0 v8.5 z M23 23 v-7 a3 3 0 0 1 6 0 v7 z"/>
+          </svg>
+        </div>
+        <div class="header-text">
+          <div class="header-title">JKP Pogrebne usluge</div>
+          <div class="header-sub">Pretraga grobnih mesta · Novo Groblje</div>
+        </div>
+        <div class="header-menu">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.5 6.5 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <input type="text" id="searchInput" placeholder="Unesite ime i prezime..." value="Jovan Petrović" autocomplete="off">
+        <button class="search-clear visible" id="clearBtn" aria-label="Obriši">
+          <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="map-viewport" id="mapViewport">
+      <div class="map" id="map">
+        <div class="map-bg-fill"></div>
+        <svg class="route-svg" id="routeSvg">
+          <line class="route-line" id="routeLine" x1="708" y1="1605" x2="278" y2="687"/>
+        </svg>
+        <div class="path major" style="left: 0; top: 0; width: 30px; height: 1818px;"></div>
+        <div class="path" style="left: 182px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path" style="left: 354px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path" style="left: 526px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path" style="left: 698px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path" style="left: 870px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path" style="left: 1042px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path" style="left: 1214px; top: 0; width: 20px; height: 1670px;"></div>
+        <div class="path major" style="left: 1386px; top: 0; width: 30px; height: 1670px;"></div>
+        <div class="path major" style="left: 0; top: 0; width: 1416px; height: 30px;"></div>
+        <div class="path" style="left: 0; top: 160px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 308px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 456px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 604px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 752px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 900px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 1048px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 1196px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 1344px; width: 1416px; height: 18px;"></div>
+        <div class="path" style="left: 0; top: 1492px; width: 1416px; height: 18px;"></div>
+        <div class="path major" style="left: 0; top: 1640px; width: 1416px; height: 30px;"></div>
+        <div class="path-label vertical" style="left: 6px; top: 800px;">Severni Bulevar</div>
+        <div class="path-label vertical" style="left: 1393px; top: 780px;">Baje Sekulića</div>
+        <div class="path-label" style="left: 640px; top: 1648px;">Ruzveltova</div>
+        <div class="path-label vertical" style="left: 6px; top: 200px;">Severni Bulevar</div>
+        <div class="path-label vertical" style="left: 1393px; top: 1400px;">Baje Sekulića</div>
+        <div class="plot" style="left: 30px; top: 30px; width: 152px; height: 130px;">24</div>
+        <div class="plot" style="left: 202px; top: 30px; width: 152px; height: 130px;">15</div>
+        <div class="plot" style="left: 374px; top: 30px; width: 152px; height: 130px;">52</div>
+        <div class="plot" style="left: 546px; top: 30px; width: 152px; height: 130px;">45</div>
+        <div class="plot" style="left: 718px; top: 30px; width: 152px; height: 130px;">61</div>
+        <div class="plot" style="left: 890px; top: 30px; width: 152px; height: 130px;">50</div>
+        <div class="plot" style="left: 1062px; top: 30px; width: 152px; height: 130px;">51</div>
+        <div class="plot" style="left: 1234px; top: 30px; width: 152px; height: 130px;">53</div>
+        <div class="plot" style="left: 30px; top: 178px; width: 152px; height: 130px;">23</div>
+        <div class="plot" style="left: 202px; top: 178px; width: 152px; height: 130px;">13</div>
+        <div class="plot" style="left: 374px; top: 178px; width: 152px; height: 130px;">46</div>
+        <div class="plot" style="left: 546px; top: 178px; width: 152px; height: 130px;">40</div>
+        <div class="plot" style="left: 718px; top: 178px; width: 152px; height: 130px;">49</div>
+        <div class="plot" style="left: 890px; top: 178px; width: 152px; height: 130px;">54</div>
+        <div class="plot" style="left: 1062px; top: 178px; width: 152px; height: 130px;">55</div>
+        <div class="plot" style="left: 1234px; top: 178px; width: 152px; height: 130px;">56</div>
+        <div class="plot" style="left: 30px; top: 326px; width: 152px; height: 130px;">22</div>
+        <div class="plot" style="left: 202px; top: 326px; width: 152px; height: 130px;">11</div>
+        <div class="plot" style="left: 374px; top: 326px; width: 152px; height: 130px;">12</div>
+        <div class="plot" style="left: 546px; top: 326px; width: 152px; height: 130px;">30</div>
+        <div class="plot" style="left: 718px; top: 326px; width: 152px; height: 130px;">60</div>
+        <div class="plot" style="left: 890px; top: 326px; width: 152px; height: 130px;">57</div>
+        <div class="plot" style="left: 1062px; top: 326px; width: 152px; height: 130px;">58</div>
+        <div class="plot" style="left: 1234px; top: 326px; width: 152px; height: 130px;">59</div>
+        <div class="plot" style="left: 30px; top: 474px; width: 152px; height: 130px;">21</div>
+        <div class="plot" style="left: 202px; top: 474px; width: 152px; height: 130px;">9</div>
+        <div class="plot" style="left: 374px; top: 474px; width: 152px; height: 130px;">10</div>
+        <div class="plot" style="left: 546px; top: 474px; width: 152px; height: 130px;">29</div>
+        <div class="plot" style="left: 718px; top: 474px; width: 152px; height: 130px;">78</div>
+        <div class="plot" style="left: 890px; top: 474px; width: 152px; height: 130px;">62</div>
+        <div class="plot" style="left: 1062px; top: 474px; width: 152px; height: 130px;">63</div>
+        <div class="plot" style="left: 1234px; top: 474px; width: 152px; height: 130px;">64</div>
+        <div class="plot" style="left: 30px; top: 622px; width: 152px; height: 130px;">20</div>
+        <div class="plot" style="left: 202px; top: 622px; width: 152px; height: 130px;">7</div>
+        <div class="plot special" style="left: 374px; top: 622px; width: 152px; height: 130px;"></div>
+        <div class="plot" style="left: 546px; top: 622px; width: 152px; height: 130px;">28</div>
+        <div class="plot" style="left: 718px; top: 622px; width: 152px; height: 130px;">79</div>
+        <div class="plot" style="left: 890px; top: 622px; width: 152px; height: 130px;">65</div>
+        <div class="plot" style="left: 1062px; top: 622px; width: 152px; height: 130px;">66</div>
+        <div class="plot" style="left: 1234px; top: 622px; width: 152px; height: 130px;">67</div>
+        <div class="plot" style="left: 30px; top: 770px; width: 152px; height: 130px;">19</div>
+        <div class="plot" style="left: 202px; top: 770px; width: 152px; height: 130px;">5</div>
+        <div class="plot" style="left: 374px; top: 770px; width: 152px; height: 130px;">6</div>
+        <div class="plot" style="left: 546px; top: 770px; width: 152px; height: 130px;">27</div>
+        <div class="plot" style="left: 718px; top: 770px; width: 152px; height: 130px;">2</div>
+        <div class="plot" style="left: 890px; top: 770px; width: 152px; height: 130px;">68</div>
+        <div class="plot" style="left: 1062px; top: 770px; width: 152px; height: 130px;">69</div>
+        <div class="plot" style="left: 1234px; top: 770px; width: 152px; height: 130px;">70</div>
+        <div class="plot" style="left: 30px; top: 918px; width: 152px; height: 130px;">18</div>
+        <div class="plot" style="left: 202px; top: 918px; width: 152px; height: 130px;">3</div>
+        <div class="plot" style="left: 374px; top: 918px; width: 152px; height: 130px;">4</div>
+        <div class="plot" style="left: 546px; top: 918px; width: 152px; height: 130px;">26</div>
+        <div class="plot" style="left: 718px; top: 918px; width: 152px; height: 130px;">1</div>
+        <div class="plot" style="left: 890px; top: 918px; width: 152px; height: 130px;">71</div>
+        <div class="plot" style="left: 1062px; top: 918px; width: 152px; height: 130px;">72</div>
+        <div class="plot" style="left: 1234px; top: 918px; width: 152px; height: 130px;">73</div>
+        <div class="plot" style="left: 30px; top: 1066px; width: 152px; height: 130px;">17</div>
+        <div class="plot" style="left: 202px; top: 1066px; width: 152px; height: 130px;">16</div>
+        <div class="plot" style="left: 374px; top: 1066px; width: 152px; height: 130px;">14</div>
+        <div class="plot" style="left: 546px; top: 1066px; width: 152px; height: 130px;">25</div>
+        <div class="plot" style="left: 718px; top: 1066px; width: 152px; height: 130px;">1a</div>
+        <div class="plot" style="left: 890px; top: 1066px; width: 152px; height: 130px;">74</div>
+        <div class="plot" style="left: 1062px; top: 1066px; width: 152px; height: 130px;">75</div>
+        <div class="plot" style="left: 1234px; top: 1066px; width: 152px; height: 130px;">76</div>
+        <div class="plot" style="left: 30px; top: 1214px; width: 152px; height: 130px;">31</div>
+        <div class="plot" style="left: 202px; top: 1214px; width: 152px; height: 130px;">32</div>
+        <div class="plot" style="left: 374px; top: 1214px; width: 152px; height: 130px;">33</div>
+        <div class="plot" style="left: 546px; top: 1214px; width: 152px; height: 130px;">34</div>
+        <div class="plot" style="left: 718px; top: 1214px; width: 152px; height: 130px;">35</div>
+        <div class="plot" style="left: 890px; top: 1214px; width: 152px; height: 130px;">77</div>
+        <div class="plot" style="left: 1062px; top: 1214px; width: 152px; height: 130px;">95a</div>
+        <div class="plot" style="left: 1234px; top: 1214px; width: 152px; height: 130px;">95b</div>
+        <div class="plot" style="left: 30px; top: 1362px; width: 152px; height: 130px;">36</div>
+        <div class="plot" style="left: 202px; top: 1362px; width: 152px; height: 130px;">37</div>
+        <div class="plot" style="left: 374px; top: 1362px; width: 152px; height: 130px;">38</div>
+        <div class="plot" style="left: 546px; top: 1362px; width: 152px; height: 130px;">39</div>
+        <div class="plot" style="left: 718px; top: 1362px; width: 152px; height: 130px;">41</div>
+        <div class="plot" style="left: 890px; top: 1362px; width: 152px; height: 130px;">80</div>
+        <div class="plot" style="left: 1062px; top: 1362px; width: 152px; height: 130px;">81</div>
+        <div class="plot" style="left: 1234px; top: 1362px; width: 152px; height: 130px;">82</div>
+        <div class="plot" style="left: 30px; top: 1510px; width: 152px; height: 130px;">42</div>
+        <div class="plot" style="left: 202px; top: 1510px; width: 152px; height: 130px;">43</div>
+        <div class="plot" style="left: 374px; top: 1510px; width: 152px; height: 130px;">44</div>
+        <div class="plot" style="left: 546px; top: 1510px; width: 152px; height: 130px;">47</div>
+        <div class="plot" style="left: 718px; top: 1510px; width: 152px; height: 130px;">48</div>
+        <div class="plot" style="left: 890px; top: 1510px; width: 152px; height: 130px;">83</div>
+        <div class="plot" style="left: 1062px; top: 1510px; width: 152px; height: 130px;">84</div>
+        <div class="plot" style="left: 1234px; top: 1510px; width: 152px; height: 130px;">85</div>
+        <div class="landmark" style="left: 450px; top: 687px; transform: translate(-50%, -50%);">
+          <div class="landmark-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 1l-4 4v3H4v14h6v-5h4v5h6V8h-4V5l-4-4zm0 4.41L13.59 7H10.41L12 5.41z"/></svg>
+          </div>
+          <div class="landmark-label">Crkva Sv. Nikole</div>
+        </div>
+        <div class="user-location" style="left: 708px; top: 1605px;">
+          <div class="user-pulse"></div>
+          <div class="user-dot"></div>
+        </div>
+        <div class="pin active" id="pin-1" style="left: 278px; top: 687px;" data-id="1">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin" id="pin-2" style="left: 622px; top: 391px;" data-id="2">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin" id="pin-3" style="left: 794px; top: 539px;" data-id="3">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin" id="pin-4" style="left: 278px; top: 243px;" data-id="4">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin" id="pin-5" style="left: 450px; top: 243px;" data-id="5">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin" id="pin-6" style="left: 278px; top: 391px;" data-id="6">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="pin" id="pin-7" style="left: 622px; top: 835px;" data-id="7">
+          <div class="pin-marker"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 22V10M8 6h8M10 14h4"/></svg></div>
+          <div class="pin-shadow"></div>
+        </div>
+        <div class="popup active" id="popup-1" style="left: 278px; top: 687px;">
+          <div class="popup-name">Petrović Jovan</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">15.03.1934</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">22.11.2008</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 7 · Red 12 · Mesto 4
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(1);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="popup" id="popup-2" style="left: 622px; top: 391px;">
+          <div class="popup-name">Petrović Jovan M.</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">02.07.1947</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">05.04.1999</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 30 · Red 8 · Mesto 17
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(2);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="popup" id="popup-3" style="left: 794px; top: 539px;">
+          <div class="popup-name">Petrović Jovan R.</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">18.11.1956</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">30.01.2015</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 78 · Red 3 · Mesto 9
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(3);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="popup" id="popup-4" style="left: 278px; top: 243px;">
+          <div class="popup-name">Petrović Jovan A.</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">22.04.1928</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">14.09.1995</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 13 · Red 5 · Mesto 2
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(4);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="popup" id="popup-5" style="left: 450px; top: 243px;">
+          <div class="popup-name">Petrović Jovan B.</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">07.12.1962</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">19.06.2020</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 46 · Red 10 · Mesto 8
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(5);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="popup" id="popup-6" style="left: 278px; top: 391px;">
+          <div class="popup-name">Petrović Jovan D.</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">11.08.1941</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">26.02.2003</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 11 · Red 7 · Mesto 14
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(6);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="popup" id="popup-7" style="left: 622px; top: 835px;">
+          <div class="popup-name">Petrović Jovan S.</div>
+          <div class="popup-dates">
+            <div class="popup-date-block">
+              <div class="popup-label">Rođen</div>
+              <div class="popup-value">29.05.1958</div>
+            </div>
+            <div class="popup-date-block">
+              <div class="popup-label">Preminuo</div>
+              <div class="popup-value">03.10.2018</div>
+            </div>
+          </div>
+          <div class="popup-divider"></div>
+          <div class="popup-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/></svg>
+            Polje 27 · Red 4 · Mesto 11
+          </div>
+                  <button class="popup-action" onclick="event.stopPropagation(); leadMeThere(7);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+      </div>
+      <div class="map-controls">
+        <div class="map-btn" onclick="zoom(1)" aria-label="Uvećaj">
+          <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </div>
+        <div class="map-btn" onclick="zoom(-1)" aria-label="Umanji">
+          <svg viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></svg>
+        </div>
+        <div class="map-btn locate" onclick="centerOnResults()" aria-label="Centriraj rezultate">
+          <svg viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">Pronađeni rezultati</div>
+        <div class="sheet-count" id="sheetCount">7 osoba</div>
+      </div>
+      <div class="sheet-cards">
+        <div class="sheet-card active" id="card-1" onclick="selectPin(1)">
+          <div class="card-name">Petrović Jovan</div>
+          <div class="card-dates">1934 — 2008</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P7 · R12 · M4
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(1);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="sheet-card" id="card-2" onclick="selectPin(2)">
+          <div class="card-name">Petrović Jovan M.</div>
+          <div class="card-dates">1947 — 1999</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P30 · R8 · M17
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(2);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="sheet-card" id="card-3" onclick="selectPin(3)">
+          <div class="card-name">Petrović Jovan R.</div>
+          <div class="card-dates">1956 — 2015</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P78 · R3 · M9
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(3);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="sheet-card" id="card-4" onclick="selectPin(4)">
+          <div class="card-name">Petrović Jovan A.</div>
+          <div class="card-dates">1928 — 1995</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P13 · R5 · M2
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(4);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="sheet-card" id="card-5" onclick="selectPin(5)">
+          <div class="card-name">Petrović Jovan B.</div>
+          <div class="card-dates">1962 — 2020</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P46 · R10 · M8
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(5);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="sheet-card" id="card-6" onclick="selectPin(6)">
+          <div class="card-name">Petrović Jovan D.</div>
+          <div class="card-dates">1941 — 2003</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P11 · R7 · M14
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(6);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+        <div class="sheet-card" id="card-7" onclick="selectPin(7)">
+          <div class="card-name">Petrović Jovan S.</div>
+          <div class="card-dates">1958 — 2018</div>
+          <div class="card-loc">
+            <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+            P27 · R4 · M11
+          </div>
+                  <button class="card-action" onclick="event.stopPropagation(); leadMeThere(7);">
+            <svg viewBox="0 0 24 24"><path d="M21.71 11.29l-9-9a1 1 0 00-1.42 0l-9 9a1 1 0 000 1.42l9 9a1 1 0 001.42 0l9-9a1 1 0 000-1.42zM14 14.5V12h-4v3H8v-4a1 1 0 011-1h5V7.5l3.5 3.5z"/></svg>
+            Odvedi me
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="no-results" id="noResults">
+      <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.5 6.5 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <h3>Nema rezultata</h3>
+      <p>Nismo pronašli ni jedno ime koje odgovara<br>vašoj pretrazi. Pokušajte sa drugim imenom.</p>
+    </div>
+  </div>
+</div>
+<div class="brand-footer">JKP Groblje · Prototip 2026</div>
+<script>
+  const PINS = {
+    1: { x: 278, y: 687 },
+    2: { x: 622, y: 391 },
+    3: { x: 794, y: 539 },
+    4: { x: 278, y: 243 },
+    5: { x: 450, y: 243 },
+    6: { x: 278, y: 391 },
+    7: { x: 622, y: 835 }
+  };
+  const MAP_W = 1416;
+  const MAP_H = 1670;
+  const USER_POS = { x: 708, y: 1605 };
+
+  function leadMeThere(id) {
+    selectPin(id);
+    const target = PINS[id];
+    const line = document.getElementById('routeLine');
+    line.setAttribute('x1', USER_POS.x);
+    line.setAttribute('y1', USER_POS.y);
+    line.setAttribute('x2', target.x);
+    line.setAttribute('y2', target.y);
+    line.classList.add('visible');
+    const midX = (USER_POS.x + target.x) / 2;
+    const midY = (USER_POS.y + target.y) / 2;
+    centerOnPoint(midX, midY, true);
+  }
+
+  const map = document.getElementById('map');
+  const viewport = document.getElementById('mapViewport');
+
+  let posX = -375;
+  let posY = -304;
+  let zoomLevel = 1;
+  let isDragging = false;
+  let dragStart = { x: 0, y: 0, posX: 0, posY: 0 };
+  let movedDistance = 0;
+
+  function applyTransform(animate = false) {
+    if (animate) map.classList.add('animating');
+    else map.classList.remove('animating');
+    map.style.transform = `translate3d(${posX}px, ${posY}px, 0) scale(${zoomLevel})`;
+  }
+
+  function getMinZoom() {
+    // Min zoom = fit-cover, ensures map always fills viewport (no outer space)
+    return Math.max(viewport.clientWidth / MAP_W, viewport.clientHeight / MAP_H);
+  }
+
+  function clamp() {
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    // Ensure zoom never drops below fit-cover
+    const minZ = getMinZoom();
+    if (zoomLevel < minZ) zoomLevel = minZ;
+    const sw = MAP_W * zoomLevel;
+    const sh = MAP_H * zoomLevel;
+    // Keep map covering the viewport (no outer space ever visible)
+    posX = Math.min(0, Math.max(vw - sw, posX));
+    posY = Math.min(0, Math.max(vh - sh, posY));
+  }
+
+  applyTransform();
+
+  function centerOnPoint(x, y, animate = true) {
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    posX = vw / 2 - x * zoomLevel;
+    posY = vh / 2 - y * zoomLevel;
+    clamp();
+    applyTransform(animate);
+  }
+
+  function centerOnResults(animate = true) {
+    const points = [...Object.values(PINS), USER_POS];
+    const xs = points.map(p => p.x);
+    const ys = points.map(p => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const margin = 50;
+    const fitZoomX = (vw - margin) / Math.max(1, maxX - minX);
+    const fitZoomY = (vh - margin) / Math.max(1, maxY - minY);
+    zoomLevel = Math.max(getMinZoom(), Math.min(1.4, Math.min(fitZoomX, fitZoomY)));
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    posX = vw / 2 - cx * zoomLevel;
+    posY = vh / 2 - cy * zoomLevel;
+    clamp();
+    applyTransform(animate);
+  }
+
+  function startDrag(clientX, clientY) {
+    isDragging = true;
+    dragStart.x = clientX;
+    dragStart.y = clientY;
+    dragStart.posX = posX;
+    dragStart.posY = posY;
+    movedDistance = 0;
+    viewport.classList.add('dragging');
+    map.classList.remove('animating');
+  }
+  function moveDrag(clientX, clientY) {
+    if (!isDragging) return;
+    const dx = clientX - dragStart.x;
+    const dy = clientY - dragStart.y;
+    movedDistance = Math.max(movedDistance, Math.sqrt(dx*dx + dy*dy));
+    posX = dragStart.posX + dx;
+    posY = dragStart.posY + dy;
+    clamp();
+    applyTransform(false);
+  }
+  function endDrag() {
+    isDragging = false;
+    viewport.classList.remove('dragging');
+  }
+
+  viewport.addEventListener('mousedown', (e) => {
+    startDrag(e.clientX, e.clientY);
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+  window.addEventListener('mouseup', endDrag);
+
+  // Pinch zoom state
+  let pinchActive = false;
+  let initialPinchDist = 0;
+  let initialPinchZoom = 1;
+  let initialPinchPosX = 0;
+  let initialPinchPosY = 0;
+  let pinchCenterLocal = { x: 0, y: 0 };
+
+  viewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      pinchActive = true;
+      isDragging = false;
+      const t1 = e.touches[0], t2 = e.touches[1];
+      initialPinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      initialPinchZoom = zoomLevel;
+      initialPinchPosX = posX;
+      initialPinchPosY = posY;
+      const rect = viewport.getBoundingClientRect();
+      pinchCenterLocal.x = (t1.clientX + t2.clientX) / 2 - rect.left;
+      pinchCenterLocal.y = (t1.clientY + t2.clientY) / 2 - rect.top;
+    } else if (e.touches.length === 1 && !pinchActive) {
+      startDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: true });
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && pinchActive) {
+      const t1 = e.touches[0], t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const ratio = dist / initialPinchDist;
+      const newZoom = Math.max(getMinZoom(), Math.min(2, initialPinchZoom * ratio));
+      // Zoom around the pinch center point
+      const cx = (pinchCenterLocal.x - initialPinchPosX) / initialPinchZoom;
+      const cy = (pinchCenterLocal.y - initialPinchPosY) / initialPinchZoom;
+      zoomLevel = newZoom;
+      posX = pinchCenterLocal.x - cx * zoomLevel;
+      posY = pinchCenterLocal.y - cy * zoomLevel;
+      clamp();
+      applyTransform(false);
+    } else if (e.touches.length === 1 && !pinchActive) {
+      moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: true });
+  viewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinchActive = false;
+    if (e.touches.length === 0) endDrag();
+  });
+  viewport.addEventListener('touchcancel', () => { pinchActive = false; endDrag(); });
+
+  document.querySelectorAll('.pin').forEach(pin => {
+    pin.addEventListener('click', (e) => {
+      if (movedDistance > 6) return;
+      const id = parseInt(pin.dataset.id);
+      selectPin(id);
+      e.stopPropagation();
+    });
+  });
+
+  let activeId = 1;
+  const ALL_IDS = Object.keys(PINS).map(k => parseInt(k));
+  function selectPin(id) {
+    activeId = id;
+    document.getElementById('routeLine').classList.remove('visible');
+    ALL_IDS.forEach(i => {
+      document.getElementById('pin-' + i).classList.toggle('active', i === id);
+      document.getElementById('popup-' + i).classList.toggle('active', i === id);
+      document.getElementById('card-' + i).classList.toggle('active', i === id);
+    });
+    const p = PINS[id];
+    centerOnPoint(p.x, p.y, true);
+    if (window.navigator.vibrate) window.navigator.vibrate(8);
+  }
+
+  function zoom(direction) {
+    const newZoom = Math.max(getMinZoom(), Math.min(2, zoomLevel + direction * 0.15));
+    if (newZoom === zoomLevel) return;
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const cx = (vw / 2 - posX) / zoomLevel;
+    const cy = (vh / 2 - posY) / zoomLevel;
+    zoomLevel = newZoom;
+    posX = vw / 2 - cx * zoomLevel;
+    posY = vh / 2 - cy * zoomLevel;
+    clamp();
+    applyTransform(true);
+  }
+
+  function updateTime() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('time').textContent = h + ':' + m;
+  }
+  updateTime();
+  setInterval(updateTime, 60000);
+
+  const input = document.getElementById('searchInput');
+  const clearBtn = document.getElementById('clearBtn');
+  const noResults = document.getElementById('noResults');
+
+  input.addEventListener('input', () => {
+    const v = input.value.trim();
+    clearBtn.classList.toggle('visible', v.length > 0);
+    if (v.length > 0 && !v.toLowerCase().includes('petr') && !v.toLowerCase().includes('jovan')) {
+      noResults.classList.add('visible');
+    } else {
+      noResults.classList.remove('visible');
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    input.value = '';
+    clearBtn.classList.remove('visible');
+    noResults.classList.remove('visible');
+    input.focus();
+  });
+
+  window.addEventListener('resize', () => {
+    setTimeout(() => centerOnResults(false), 100);
+  });
+
+  setTimeout(() => centerOnResults(false), 50);
+
+  let lastTap = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTap < 300) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+</script>
+</body>
+</html>
